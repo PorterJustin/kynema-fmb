@@ -4,6 +4,7 @@ target_sources(
     PRIVATE
     test_calculate_fixed_bc_constraint.cpp
     test_calculate_prescribed_bc_constraint.cpp
+    test_calculate_prescribed_bc_3DOF_constraint.cpp
     test_calculate_revolute_joint_constraint.cpp
     test_calculate_revolute_joint_force.cpp
     test_calculate_revolute_joint_output.cpp
