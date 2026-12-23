@@ -37,29 +37,6 @@ constexpr size_t GetNumberOfNodes(ConstraintType t) {
 
 /// Returns the number of degrees of freedom prescribed/fixed by the constraint type
 KOKKOS_INLINE_FUNCTION
-constexpr size_t NumColsForConstraint(ConstraintType type) {
-    // Fixed 3 DOFs on the target node
-    if (type == ConstraintType::FixedBC3DOFs || type == ConstraintType::PrescribedBC3DOFs) {
-        return 3U;
-    }
-
-    // 6 DOFs base node to 3 DOFs target node
-    if (type == ConstraintType::RigidJoint6DOFsTo3DOFs) {
-        return 9U;
-    }
-
-    // All other constraints have 12 columns
-    if (type == ConstraintType::RevoluteJoint || type == ConstraintType::None ||
-        type == ConstraintType::FixedBC || type == ConstraintType::PrescribedBC ||
-        type == ConstraintType::RigidJoint || type == ConstraintType::RotationControl) {
-        return 12U;
-    }
-
-    return 0U;
-}
-
-/// Returns the number of degrees of freedom prescribed/fixed by the constraint type
-KOKKOS_INLINE_FUNCTION
 constexpr size_t NumRowsForConstraint(ConstraintType type) {
     // 6 to 3 DOF constraints fix 3 DOFs on the target node
     if (type == ConstraintType::FixedBC3DOFs || type == ConstraintType::PrescribedBC3DOFs ||

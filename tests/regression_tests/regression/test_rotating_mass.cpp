@@ -26,13 +26,13 @@ TEST(RotatingMass, InitializeRevoluteJoint) {
     const auto j = 2.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -45,10 +45,8 @@ TEST(RotatingMass, InitializeRevoluteJoint) {
     auto torque = 6.;
     auto axis = std::array{0., 1., 0.};
 
-    const auto revolute_joint_id = model.AddRevoluteJointConstraint(
-        std::array{fixed_node_id, mass_node_id},
-        axis,
-        &torque);
+    const auto revolute_joint_id =
+        model.AddRevoluteJointConstraint(std::array{fixed_node_id, mass_node_id}, axis, &torque);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -92,9 +90,7 @@ TEST(RotatingMass, InitializeRevoluteJoint) {
     EXPECT_NEAR(constraint_angle, 1.498503, 1.e-12);
     EXPECT_NEAR(constraint_velocity, 2.9985, 1.e-12);
     EXPECT_NEAR(constraint_accel, 3., 1.e-12);
-
 }
-
 
 TEST(RotatingMass, UpdateRevoluteJoint) {
     // Create model object
@@ -111,13 +107,13 @@ TEST(RotatingMass, UpdateRevoluteJoint) {
     const auto j = 4.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -130,10 +126,8 @@ TEST(RotatingMass, UpdateRevoluteJoint) {
     auto torque = 6.;
     auto axis = std::array{0., 1., 0.};
 
-    const auto revolute_joint_id = model.AddRevoluteJointConstraint(
-        std::array{fixed_node_id, mass_node_id},
-        axis,
-        &torque);
+    const auto revolute_joint_id =
+        model.AddRevoluteJointConstraint(std::array{fixed_node_id, mass_node_id}, axis, &torque);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -182,7 +176,6 @@ TEST(RotatingMass, UpdateRevoluteJoint) {
     EXPECT_NEAR(constraint_accel, 3., 1.e-12);
 }
 
-
 TEST(RotatingMass, FlippedRevoluteJoint) {
     // Create model object
     auto model = Model();
@@ -198,13 +191,13 @@ TEST(RotatingMass, FlippedRevoluteJoint) {
     const auto j = 2.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -217,10 +210,8 @@ TEST(RotatingMass, FlippedRevoluteJoint) {
     auto torque = 6.;
     auto axis = std::array{0., 1., 0.};
 
-    const auto revolute_joint_id = model.AddRevoluteJointConstraint(
-        std::array{mass_node_id, fixed_node_id},
-        axis,
-        &torque);
+    const auto revolute_joint_id =
+        model.AddRevoluteJointConstraint(std::array{mass_node_id, fixed_node_id}, axis, &torque);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -266,7 +257,6 @@ TEST(RotatingMass, FlippedRevoluteJoint) {
     EXPECT_NEAR(constraint_accel, 3., 1.e-12);
 }
 
-
 TEST(RotatingMass, InitializeRotationControl) {
     // Create model object
     auto model = Model();
@@ -282,13 +272,13 @@ TEST(RotatingMass, InitializeRotationControl) {
     const auto j = 2.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -297,15 +287,11 @@ TEST(RotatingMass, InitializeRotationControl) {
     // Fix the fixed_node_id
     model.AddFixedBC(fixed_node_id);
 
-
     // RotationControl joint between the nodes along the y-axis
     auto angle = std::numbers::pi / 3.;
     auto axis = std::array{0., 1., 0.};
 
-    model.AddRotationControl(
-        std::array{fixed_node_id, mass_node_id},
-        axis,
-        &angle);
+    model.AddRotationControl(std::array{fixed_node_id, mass_node_id}, axis, &angle);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -347,7 +333,6 @@ TEST(RotatingMass, InitializeRotationControl) {
     EXPECT_NEAR(x_host(0, 6), q_expect.z(), 1.e-12);
 }
 
-
 TEST(RotatingMass, UpdateRotationControl) {
     // Create model object
     auto model = Model();
@@ -363,13 +348,13 @@ TEST(RotatingMass, UpdateRotationControl) {
     const auto j = 2.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -378,15 +363,11 @@ TEST(RotatingMass, UpdateRotationControl) {
     // Fix the fixed_node_id
     model.AddFixedBC(fixed_node_id);
 
-
     // RotationControl joint between the nodes along the y-axis
     auto angle = std::numbers::pi / 2.;
     auto axis = std::array{0., 1., 0.};
 
-    model.AddRotationControl(
-        std::array{fixed_node_id, mass_node_id},
-        axis,
-        &angle);
+    model.AddRotationControl(std::array{fixed_node_id, mass_node_id}, axis, &angle);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -418,10 +399,9 @@ TEST(RotatingMass, UpdateRotationControl) {
     auto x_host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), state.x);
 
     // Expected angle
-    const auto q_expect = Eigen::Quaternion<double>(
-        Eigen::AngleAxis<double>(std::numbers::pi / 3.,
-        Eigen::Matrix<double, 3, 1>(axis[0], axis[1], axis[2]))
-    );
+    const auto q_expect = Eigen::Quaternion<double>(Eigen::AngleAxis<double>(
+        std::numbers::pi / 3., Eigen::Matrix<double, 3, 1>(axis[0], axis[1], axis[2])
+    ));
 
     EXPECT_NEAR(x_host(0, 0), 0., 1.e-12);
     EXPECT_NEAR(x_host(0, 1), 0., 1.e-12);
@@ -431,7 +411,6 @@ TEST(RotatingMass, UpdateRotationControl) {
     EXPECT_NEAR(x_host(0, 5), q_expect.y(), 1.e-12);
     EXPECT_NEAR(x_host(0, 6), q_expect.z(), 1.e-12);
 }
-
 
 TEST(RotatingMass, FlippedRotationControl) {
     // Create model object
@@ -448,13 +427,13 @@ TEST(RotatingMass, FlippedRotationControl) {
     const auto j = 2.;
     model.AddMassElement(
         mass_node_id, {{
-                     {m, 0., 0., 0., 0., 0.},
-                     {0., m, 0., 0., 0., 0.},
-                     {0., 0., m, 0., 0., 0.},
-                     {0., 0., 0., j, 0., 0.},
-                     {0., 0., 0., 0., j, 0.},
-                     {0., 0., 0., 0., 0., j},
-                 }}
+                          {m, 0., 0., 0., 0., 0.},
+                          {0., m, 0., 0., 0., 0.},
+                          {0., 0., m, 0., 0., 0.},
+                          {0., 0., 0., j, 0., 0.},
+                          {0., 0., 0., 0., j, 0.},
+                          {0., 0., 0., 0., 0., j},
+                      }}
     );
 
     // Fixed Node
@@ -463,15 +442,11 @@ TEST(RotatingMass, FlippedRotationControl) {
     // Fix the fixed_node_id
     model.AddFixedBC(fixed_node_id);
 
-
     // RotationControl joint between the nodes along the y-axis
     auto angle = std::numbers::pi / 3.;
     auto axis = std::array{0., 1., 0.};
 
-    model.AddRotationControl(
-        std::array{mass_node_id, fixed_node_id},
-        axis,
-        &angle);
+    model.AddRotationControl(std::array{mass_node_id, fixed_node_id}, axis, &angle);
 
     // Create solver, elements, constraints, and state
     auto [state, elements, constraints] = model.CreateSystem();
@@ -501,7 +476,7 @@ TEST(RotatingMass, FlippedRotationControl) {
 
     // Expected angle
     const auto q_expect = Eigen::Quaternion<double>(
-        Eigen::AngleAxis<double>(-1.*angle, Eigen::Matrix<double, 3, 1>(axis[0], axis[1], axis[2]))
+        Eigen::AngleAxis<double>(-1. * angle, Eigen::Matrix<double, 3, 1>(axis[0], axis[1], axis[2]))
     );
 
     EXPECT_NEAR(x_host(0, 0), 0., 1.e-12);
@@ -513,4 +488,4 @@ TEST(RotatingMass, FlippedRotationControl) {
     EXPECT_NEAR(x_host(0, 6), q_expect.z(), 1.e-12);
 }
 
-}
+}  // namespace kynema_fmb::tests
