@@ -16,6 +16,7 @@
 #include "step/extract_system_matrices.hpp"
 #include "step/step.hpp"
 #include "test_utilities.hpp"
+#include "test_utilities/system_test_helpers.hpp"
 
 namespace kynema_fmb::tests {
 
@@ -111,20 +112,22 @@ TEST(DynamicBeamTest, SystemMatrices) {
     // Extract the system matrices here to verify them.
     auto matrices = step::ExtractSystemMatrices(parameters, solver, elements, state, constraints);
 
+    // Dense copies of the extracted matrices (all share the solver's CRS graph)
+    const auto to_dense = [&matrices](const auto& values) {
+        return ToDenseMatrix(matrices.row_map, matrices.col_indices, values);
+    };
+    const auto mass_full = to_dense(matrices.mass_matrix_values);
+    const auto stiffness_full = to_dense(matrices.stiffness_matrix_values);
+    const auto damping_full = to_dense(matrices.damping_matrix_values);
+    const auto constraint_full = to_dense(matrices.constraint_matrix_values);
+
     // Check total mass and rotational inertia.
     // Add all entries in translation in a given direction or axial rotation to compare.
-    const auto row_map = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.row_map);
-    const auto mass_vals =
-        Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.mass_matrix_values);
-
     std::array<double, 6> total_inertia{0., 0., 0., 0., 0., 0.};
 
     for (size_t i = 0; i < 6; ++i) {
         for (size_t n = 0; n < node_s.size(); ++n) {
-            const auto row = i + 6 * n;
-            for (auto j = row_map(row); j < row_map(row + 1); ++j) {
-                total_inertia[i] += mass_vals(j);
-            }
+            total_inertia[i] += mass_full.row(static_cast<Eigen::Index>(i + 6 * n)).sum();
         }
     }
 
@@ -139,29 +142,12 @@ TEST(DynamicBeamTest, SystemMatrices) {
     ASSERT_NEAR(total_inertia[5], mass_matrix[5][5] * length, 1e-12 * mass_matrix[5][5] * length);
 
     // Check natural frequencies (undamped)
-    const auto col_ids =
-        Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.col_indices);
-    const auto stiff_vals =
-        Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.stiffness_matrix_values);
-    const auto damp_vals =
-        Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.damping_matrix_values);
-
     // Manually applying the root node constraint by eliminating the first node.
     const auto num_reduced_dofs = static_cast<Eigen::Index>(6 * (node_s.size() - 1));
 
-    Eigen::MatrixXd C = Eigen::MatrixXd::Zero(num_reduced_dofs, num_reduced_dofs);
-    Eigen::MatrixXd M = Eigen::MatrixXd::Zero(num_reduced_dofs, num_reduced_dofs);
-    Eigen::MatrixXd K = Eigen::MatrixXd::Zero(num_reduced_dofs, num_reduced_dofs);
-    for (Eigen::Index row = 6; row < num_reduced_dofs + 6; ++row) {
-        for (auto j = row_map(row); j < row_map(row + 1); ++j) {
-            const auto col = col_ids(j);
-            if (col >= 6 && col < num_reduced_dofs + 6) {
-                M(row - 6, col - 6) = mass_vals(j);
-                K(row - 6, col - 6) = stiff_vals(j);
-                C(row - 6, col - 6) = damp_vals(j);
-            }
-        }
-    }
+    const Eigen::MatrixXd M = mass_full.block(6, 6, num_reduced_dofs, num_reduced_dofs);
+    const Eigen::MatrixXd K = stiffness_full.block(6, 6, num_reduced_dofs, num_reduced_dofs);
+    const Eigen::MatrixXd C = damping_full.block(6, 6, num_reduced_dofs, num_reduced_dofs);
 
     const Eigen::GeneralizedEigenSolver<Eigen::MatrixXd> eigensolver(K, M);
     const auto raw_eigenvalues = eigensolver.eigenvalues();
@@ -248,28 +234,14 @@ TEST(DynamicBeamTest, SystemMatrices) {
     // Verify the extracted constraint matrix. For a fixed BC on the first node it should be
     // zero everywhere except two Identity(6) blocks: first-node rows x Lagrange columns
     // (B^T block) and Lagrange rows x first-node columns (B block).
-    const auto constraint_vals =
-        Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, matrices.constraint_matrix_values);
-
-    const auto num_dofs = row_map.extent(0) - 1;
-    const auto num_system_dofs = 6 * node_s.size();
+    const auto num_dofs = constraint_full.rows();
+    const auto num_system_dofs = static_cast<Eigen::Index>(6 * node_s.size());
     ASSERT_EQ(num_dofs, num_system_dofs + 6);
 
-    for (size_t row = 0; row < num_dofs; ++row) {
-        for (auto j = row_map(row); j < row_map(row + 1); ++j) {
-            const auto col = static_cast<size_t>(col_ids(j));
-            double expected = 0.;
-            // B^T block: first-node rows crossed with Lagrange columns.
-            if (row < 6 && col - num_system_dofs == row) {
-                expected = 1.;
-            }
-            // B block: Lagrange rows crossed with first-node columns.
-            if (col < 6 && row - num_system_dofs == col) {
-                expected = 1.;
-            }
-            ASSERT_NEAR(constraint_vals(j), expected, 1e-12);
-        }
-    }
+    Eigen::MatrixXd expected_constraint = Eigen::MatrixXd::Zero(num_dofs, num_dofs);
+    expected_constraint.block(0, num_system_dofs, 6, 6) = Eigen::MatrixXd::Identity(6, 6);
+    expected_constraint.block(num_system_dofs, 0, 6, 6) = Eigen::MatrixXd::Identity(6, 6);
+    ASSERT_LT((constraint_full - expected_constraint).cwiseAbs().maxCoeff(), 1e-12);
 }
 
 TEST(DynamicBeamTest, StepAndSystemMatrices) {

@@ -5,6 +5,7 @@ install(FILES
         assemble_constraints_residual.hpp
         assemble_system_matrix.hpp
         assemble_system_residual.hpp
+        assemble_system.hpp
         calculate_convergence_error.hpp
         predict_next_state.hpp
         reset_constraints.hpp

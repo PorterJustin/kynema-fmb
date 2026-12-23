@@ -2,4 +2,5 @@
 target_sources(
     kynema_fmb_unit_tests
     PRIVATE
+    test_assemble_system.cpp
 )

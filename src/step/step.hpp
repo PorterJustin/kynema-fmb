@@ -3,10 +3,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Profiling_ScopedRegion.hpp>
 
-#include "assemble_constraints_matrix.hpp"
-#include "assemble_constraints_residual.hpp"
-#include "assemble_system_matrix.hpp"
-#include "assemble_system_residual.hpp"
+#include "assemble_system.hpp"
 #include "calculate_convergence_error.hpp"
 #include "constraints/calculate_constraint_output.hpp"
 #include "constraints/constraints.hpp"
@@ -57,21 +54,7 @@ inline bool SolveStep(
         if (iter >= parameters.max_iter) {
             return false;
         }
-        step::ResetSolver(solver);
-
-        step::UpdateTangentOperator(parameters, state);
-
-        step::UpdateSystemVariables(parameters, elements, state);
-
-        step::AssembleSystemResidual(solver, elements, state);
-
-        step::AssembleSystemMatrix(parameters, solver, elements);
-
-        step::UpdateConstraintVariables(state, constraints);
-
-        step::AssembleConstraintsMatrix(solver, constraints);
-
-        step::AssembleConstraintsResidual(solver, constraints);
+        step::AssembleSystem(parameters, solver, elements, state, constraints);
 
         step::SolveSystem(parameters, solver);
 

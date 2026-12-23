@@ -19,6 +19,7 @@ target_sources(kynema_fmb_unit_tests PRIVATE utest_main.cpp)
 
 target_include_directories(kynema_fmb_unit_tests PRIVATE
   $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/tests/unit_tests>
+  $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/tests>
 )
 
 # Link internal libraries to the unit test executable

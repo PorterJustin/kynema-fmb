@@ -55,6 +55,7 @@ endif()
 
 target_include_directories(kynema_fmb_regression_tests PRIVATE
   $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/tests/regression_tests>
+  $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/tests>
 )
 
 # Include GoogleTest module and discover tests
