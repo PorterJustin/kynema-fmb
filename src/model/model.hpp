@@ -568,6 +568,30 @@ public:
     }
 
     /**
+     * @brief Adds a translational boundary condition constraint to the model and
+     * returns the ID
+     * @param node_id The node ID where the constraint will be applied
+     * @param prescribed_displacement Initial prescribed displacement u_p (default: {0.,0.,0.})
+     * @return the ID of the created constraint
+     */
+    size_t AddBC3(
+        const size_t node_id,
+        std::span<const double, 3> prescribed_displacement = std::array{0., 0., 0.}
+    ) {
+        const auto id = this->constraints_.size();
+        this->constraints_.emplace_back(
+            id, constraints::ConstraintType::BC3, std::array{InvalidNodeID, node_id},
+            std::array{0., 0., 0.},
+            std::array{
+                prescribed_displacement[0], prescribed_displacement[1], prescribed_displacement[2],
+                1., 0., 0., 0.
+            }
+        );
+        this->mesh_connectivity_.AddConstraintConnectivity(id, std::vector<size_t>{node_id});
+        return id;
+    }
+
+    /**
      * @brief Adds a fixed boundary condition constraint (6DOFs to 3DOFs) to the model and returns
      * the ID
      * @param node_id The node ID where the constraint will be applied

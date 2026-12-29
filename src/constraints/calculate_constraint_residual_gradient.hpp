@@ -5,6 +5,7 @@
 #include <KokkosBlas.hpp>
 #include <Kokkos_Core.hpp>
 
+#include "calculate_bc3_constraint.hpp"
 #include "calculate_fixed_bc_3DOF_constraint.hpp"
 #include "calculate_fixed_bc_constraint.hpp"
 #include "calculate_prescribed_bc_3DOF_constraint.hpp"
@@ -143,6 +144,58 @@ struct CalculateConstraintResidualGradient {
         CopyMatrix::invoke(subview(tangent_, target_node_index, ALL, ALL), target_tangent);
 
         CalculateFixedBC3DOFConstraint<DeviceType>::invoke(X0, t_node_u, res, t_grad);
+
+        TransposeMatrix::invoke(t_grad, t_grad_trans);
+        if (include_tangent_) {
+            Gemm::invoke(1., t_grad, target_tangent, 0., t_grad_tan);
+        } else {
+            CopyMatrix::invoke(t_grad, t_grad_tan);
+        }
+        serial_gemv('N', 1., t_grad_trans, lambda, 0., t_lambda_res);
+
+        CopyVector::invoke(res, subview(res_, constraint, ALL));
+        CopyVector::invoke(t_lambda_res, subview(t_lambda_res_, constraint, ALL));
+        CopyMatrix::invoke(t_grad_tan, subview(t_grad_, constraint, ALL, ALL));
+        CopyMatrix::invoke(t_grad_trans, subview(t_grad_trans_, constraint, ALL, ALL));
+    }
+
+    KOKKOS_FUNCTION
+    void BC3(size_t constraint) const {
+        using Kokkos::ALL;
+        using Kokkos::Array;
+        using Kokkos::subview;
+        using KokkosBlas::Experimental::serial_gemv;
+
+        auto u_prescribed_data = Array<double, 3>{};
+        auto t_node_u_data = Array<double, 7>{};
+        auto lambda_data = Array<double, 6>{};
+        auto res_data = Array<double, 6>{};
+        auto t_lambda_res_data = Array<double, 6>{};
+        auto t_grad_data = Array<double, 36>{};
+        auto t_grad_trans_data = Array<double, 36>{};
+        auto target_tangent_data = Array<double, 36>{};
+        auto t_grad_tan_data = Array<double, 36>{};
+
+        const auto u_prescribed = View<double[3]>(u_prescribed_data.data());
+        const auto t_node_u = View<double[7]>(t_node_u_data.data());
+        const auto lambda = View<double[6]>(lambda_data.data());
+        const auto res = View<double[6]>(res_data.data());
+        const auto t_lambda_res = View<double[6]>(t_lambda_res_data.data());
+        const auto t_grad = View<double[6][6]>(t_grad_data.data());
+        const auto t_grad_trans = View<double[6][6]>(t_grad_trans_data.data());
+        const auto target_tangent = View<double[6][6]>(target_tangent_data.data());
+        const auto t_grad_tan = View<double[6][6]>(t_grad_tan_data.data());
+
+        const auto target_node_index = target_node_index_(constraint);
+
+        CopyVector::invoke(
+            subview(constraint_inputs_, constraint, Kokkos::pair(0, 3)), u_prescribed
+        );
+        CopyVector::invoke(subview(node_u_, target_node_index, ALL), t_node_u);
+        CopyVector::invoke(subview(lambda_, constraint, ALL), lambda);
+        CopyMatrix::invoke(subview(tangent_, target_node_index, ALL, ALL), target_tangent);
+
+        CalculateBC3Constraint<DeviceType>::invoke(u_prescribed, t_node_u, res, t_grad);
 
         TransposeMatrix::invoke(t_grad, t_grad_trans);
         if (include_tangent_) {
@@ -588,6 +641,8 @@ struct CalculateConstraintResidualGradient {
             PrescribedBC(constraint);
         } else if (constraint_type == ConstraintType::PrescribedBC3DOFs) {
             PrescribedBC3DOF(constraint);
+        } else if (constraint_type == ConstraintType::BC3) {
+            BC3(constraint);
         } else if (constraint_type == ConstraintType::RigidJoint) {
             RigidJoint(constraint);
         } else if (constraint_type == ConstraintType::RigidJoint6DOFsTo3DOFs) {

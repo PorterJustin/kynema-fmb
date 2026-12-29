@@ -1,6 +1,7 @@
 target_sources(kynema_fmb_library PRIVATE)
 
 install(FILES
+        calculate_bc3_constraint.hpp
         calculate_constraint_output.hpp
         calculate_constraint_residual_gradient.hpp
         calculate_fixed_bc_constraint.hpp

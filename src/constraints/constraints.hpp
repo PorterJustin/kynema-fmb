@@ -4,6 +4,8 @@
 #include <numeric>
 #include <ranges>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <Kokkos_Core.hpp>
@@ -60,6 +62,7 @@ struct Constraints {
     View<double* [6]> lambda;
 
     // Host mirrors for CPU access
+    typename View<constraints::ConstraintType*>::host_mirror_type host_type;
     typename View<double* [7]>::host_mirror_type host_input;
     typename View<double* [3]>::host_mirror_type host_output;
 
@@ -119,6 +122,7 @@ struct Constraints {
           input(Kokkos::view_alloc("inputs", Kokkos::WithoutInitializing), num_constraints),
           output(Kokkos::view_alloc("outputs", Kokkos::WithoutInitializing), num_constraints),
           lambda(Kokkos::view_alloc("lambda", Kokkos::WithoutInitializing), num_constraints),
+          host_type(Kokkos::create_mirror_view(Kokkos::WithoutInitializing, type)),
           host_input(Kokkos::view_alloc("host_input", Kokkos::WithoutInitializing), num_constraints),
           host_output(
               Kokkos::view_alloc("host_output", Kokkos::WithoutInitializing), num_constraints
@@ -159,7 +163,6 @@ struct Constraints {
         using Kokkos::subview;
         using Kokkos::WithoutInitializing;
 
-        auto host_type = create_mirror_view(WithoutInitializing, type);
         auto host_row_range = create_mirror_view(WithoutInitializing, row_range);
         auto host_base_node_index = create_mirror_view(WithoutInitializing, base_node_index);
         auto host_target_node_index = create_mirror_view(WithoutInitializing, target_node_index);
@@ -201,7 +204,8 @@ struct Constraints {
                 host_target_active_dofs(constraint) = 6UL;
             } else if (
                 c.type == constraints::ConstraintType::FixedBC3DOFs ||
-                c.type == constraints::ConstraintType::PrescribedBC3DOFs
+                c.type == constraints::ConstraintType::PrescribedBC3DOFs ||
+                c.type == constraints::ConstraintType::BC3
             ) {
                 host_base_freedom(constraint) = dof::FreedomSignature::NoComponents;
                 host_target_freedom(constraint) = dof::FreedomSignature::JustPosition;
@@ -227,10 +231,11 @@ struct Constraints {
             host_row_range(constraint) = Kokkos::make_pair(start_row, start_row + n_rows);
             start_row += n_rows;
 
-            // Calculate initial relative position (X0)
+            // Calculate initial relative position (X0) if relevant.
             std::array<double, 3> x0{0., 0., 0.};
             if (c.type != constraints::ConstraintType::PrescribedBC &&
-                c.type != constraints::ConstraintType::PrescribedBC3DOFs) {
+                c.type != constraints::ConstraintType::PrescribedBC3DOFs &&
+                c.type != constraints::ConstraintType::BC3) {
                 x0 = CalculateX0(c, nodes[target_node_id], nodes[base_node_id]);
             }
             for (auto component : std::views::iota(0U, 3U)) {
@@ -248,7 +253,8 @@ struct Constraints {
 
             // Initialize displacement to provided displacement if prescribed BC
             if (c.type == constraints::ConstraintType::PrescribedBC ||
-                c.type == constraints::ConstraintType::PrescribedBC3DOFs) {
+                c.type == constraints::ConstraintType::PrescribedBC3DOFs ||
+                c.type == constraints::ConstraintType::BC3) {
                 for (auto component : std::views::iota(0U, 7U)) {
                     host_input(constraint, component) = c.initial_displacement[component];
                 }
@@ -340,10 +346,28 @@ struct Constraints {
         return rotation_matrix;
     }
 
-    /// Sets the new displacement for the given constraint
+    /// Sets the new prescribed displacement for the given constraint. The number of components
+    /// must match the constraint type: 7 (translation + quaternion) for PrescribedBC, or
+    /// 3 (translation only) for BC3.
     template <typename ArrayType>
     void UpdateDisplacement(size_t constraint_id, const ArrayType& disp) const {
-        for (auto component : std::views::iota(0U, 7U)) {
+        const auto constraint_type = host_type(constraint_id);
+        const auto num_inputs = (constraint_type == constraints::ConstraintType::PrescribedBC) ? 7U
+                                : (constraint_type == constraints::ConstraintType::BC3)        ? 3U
+                                                                                               : 0U;
+        if (num_inputs == 0U) {
+            throw std::invalid_argument(
+                "UpdateDisplacement: constraint " + std::to_string(constraint_id) +
+                " is not a prescribed BC"
+            );
+        }
+        if (disp.size() != num_inputs) {
+            throw std::invalid_argument(
+                "UpdateDisplacement: constraint " + std::to_string(constraint_id) + " expects " +
+                std::to_string(num_inputs) + " components, got " + std::to_string(disp.size())
+            );
+        }
+        for (auto component : std::views::iota(0U, num_inputs)) {
             host_input(constraint_id, component) = disp[component];
         }
     }
