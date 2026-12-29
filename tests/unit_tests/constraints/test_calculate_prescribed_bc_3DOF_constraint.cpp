@@ -1,4 +1,5 @@
 #include <array>
+#include <cmath>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -10,6 +11,7 @@
 #include "create_view.hpp"
 #include "model/model.hpp"
 #include "step/extract_system_matrices.hpp"
+#include "step/step.hpp"
 #include "step/step_parameters.hpp"
 #include "test_utilities/system_test_helpers.hpp"
 
@@ -184,6 +186,85 @@ TEST(CalculatePrescribedBC3DOFConstraintTests, ExtractedIterationMatrix) {
         extracted_constraint, solver.num_system_dofs, 1.e-14, "ExtractSystemMatrices"
     );
     ExpectBTransposeMatchesB(finite_difference, solver.num_system_dofs, 1.e-8, "Finite difference");
+}
+
+// Two 3-DOF nodes with prescribed displacement joined by a spring.
+//  Spring force allows for analytical check of constraint reactions.
+TEST(CalculatePrescribedBC3DOFConstraintTests, LagrangeMultipliersBalanceSpringForce) {
+    constexpr auto k = 10.;
+    constexpr auto l_ref = 0.5;
+    const auto d = std::array{0.6, -0.8, 1.2};
+
+    auto model = Model();
+    model.SetGravity(0., 0., 0.);
+    const auto node_a = model.AddNode().SetPosition(0., 0., 0., 1., 0., 0., 0.).Build();
+    // Start B off node A: the spring force is singular at zero length (l_ref / l)
+    const auto node_b = model.AddNode()
+                            .SetPosition(0., 0., 0., 1., 0., 0., 0.)
+                            .SetDisplacement(0.1, 0.2, -0.1, 1., 0., 0., 0.)
+                            .Build();
+    model.AddSpringElement(node_a, node_b, k, l_ref);
+    const auto bc_a = model.AddPrescribedBC3DOFs(node_a);
+    const auto bc_b = model.AddPrescribedBC3DOFs(node_b);
+
+    auto [state, elements, constraints, solver] = model.CreateSystemWithSolver<>();
+    // constraints.UpdateDisplacement(bc_a, std::array{0., 0., 0., 1., 0., 0., 0.}); //Default
+    constraints.UpdateDisplacement(bc_b, std::array{d[0], d[1], d[2], 1., 0., 0., 0.});
+
+    auto parameters = StepParameters(true, 10, 0.01, 0.9);
+    ASSERT_TRUE(Step(parameters, solver, elements, state, constraints));
+
+    auto host_q = Kokkos::create_mirror_view(state.q);
+    Kokkos::deep_copy(host_q, state.q);
+    auto host_lambda = Kokkos::create_mirror_view(constraints.lambda);
+    Kokkos::deep_copy(host_lambda, constraints.lambda);
+
+    const auto l = std::hypot(d[0], d[1], d[2]);
+    // F = k (l - l_ref). with tension as positive. Divide by l to prep vector components.
+    const auto c1 = k * (l - l_ref) / l;
+    for (auto component : std::views::iota(0U, 3U)) {
+        EXPECT_NEAR(host_q(node_a, component), 0., 1.e-12) << "u_A " << component;
+        EXPECT_NEAR(host_q(node_b, component), d[component], 1.e-12) << "u_B " << component;
+
+        // Spring force on A, same as constraint force since constraint force is as an internal
+        // force.
+        const auto f = c1 * d[component];
+        EXPECT_NEAR(host_lambda(bc_a, component), f, 1.e-10) << "λ_A " << component;
+        EXPECT_NEAR(host_lambda(bc_b, component), -f, 1.e-10) << "λ_B " << component;
+    }
+}
+
+// A single 3-DOF node held at zero displacement by a prescribed BC, with an external load.
+TEST(CalculatePrescribedBC3DOFConstraintTests, LagrangeMultipliersBalanceAppliedForce) {
+    const auto force = std::array{3., -4., 5.};
+
+    auto model = Model();
+    model.SetGravity(0., 0., 0.);
+    const auto node_id = model.AddNode().SetPosition(1., 2., 3., 1., 0., 0., 0.).Build();
+    const auto bc_id = model.AddPrescribedBC3DOFs(node_id);
+
+    auto [state, elements, constraints, solver] = model.CreateSystemWithSolver<>();
+    // constraints.UpdateDisplacement(bc_id, std::array{0., 0., 0., 1., 0., 0., 0.});
+
+    auto host_f = Kokkos::create_mirror_view(state.f);
+    Kokkos::deep_copy(host_f, 0.);
+    for (auto component : std::views::iota(0U, 3U)) {
+        host_f(node_id, component) = force[component];
+    }
+    Kokkos::deep_copy(state.f, host_f);
+
+    auto parameters = StepParameters(true, 10, 0.01, 0.9);
+    ASSERT_TRUE(Step(parameters, solver, elements, state, constraints));
+
+    auto host_q = Kokkos::create_mirror_view(state.q);
+    Kokkos::deep_copy(host_q, state.q);
+    auto host_lambda = Kokkos::create_mirror_view(constraints.lambda);
+    Kokkos::deep_copy(host_lambda, constraints.lambda);
+
+    for (auto component : std::views::iota(0U, 3U)) {
+        EXPECT_NEAR(host_q(node_id, component), 0., 1.e-12) << "u " << component;
+        EXPECT_NEAR(host_lambda(bc_id, component), force[component], 1.e-10) << "λ " << component;
+    }
 }
 
 // The finite difference is centred on q_prev ⊕ h·q_delta, so it refuses a q that differs from it
